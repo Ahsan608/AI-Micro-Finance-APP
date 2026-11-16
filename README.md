@@ -1,91 +1,95 @@
-# Micro-Finance Mobile Application
+# OmniSafe — AI-Powered Micro-Finance Mobile Application
 
-A secure mobile payment and money transfer application with **AI-powered security features** that uses facial recognition and emotion detection to prevent fraudulent or coerced transactions.
+A secure mobile payment and money transfer application (inspired by Easypaisa / JazzCash) with **AI-powered biometric & anti-coercion security** using facial recognition, hand-gesture liveness verification, and emotion detection to prevent fraudulent or coerced transactions.
 
-## 🚀 Features
+## 🚀 Implemented Features
 
-### Phase 1: Authentication System (✅ Completed)
-- **User Registration** with comprehensive validation
-- **Secure Login** with JWT authentication
-- **Face Image Capture** during signup
-- **CNIC Validation** (prevents duplicate accounts)
-- **Professional UI** with gradient design and smooth animations
+### 1. Authentication & Onboarding
+- **User Registration (`SignupScreen`)** with client and server-side validation:
+  - Full Name, Father's Name, Date of Birth (18+ validation)
+  - Email (format & uniqueness check)
+  - CNIC (13 digits, uniqueness check — one account per CNIC)
+  - Phone Number (11 digits, uniqueness enforced in DB)
+  - Username (3–50 chars, uniqueness check) & Password (8+ chars with letters and digits, hashed with `pbkdf2_sha256`)
+  - **Live Face Image Capture** via `expo-camera`
+  - **Gesture Liveness Verification** (`GestureLivenessScreen`) powered by MediaPipe Hand Landmarker (`thumbs_up`, `peace`, `open_palm`, `one_finger`, `ok`)
+- **Secure Login (`LoginScreen`)** with JWT authentication (`access_token` stored in `AsyncStorage`) and error popups.
 
-### Future Phases
-- Balance management and money transfers
-- AI-powered facial recognition
-- Emotion detection for transaction security
-- Transaction history and analytics
+### 2. Core Financial Features
+- **Dashboard (`DashboardScreen`)**: Displays user greeting, current wallet balance (initial balance Rs. 1,000), quick actions, pull-to-refresh, and recent transactions. *(Note: The "Scan QR" quick action button is currently a UI placeholder.)*
+- **Money Transfer (`SendMoneyScreen`)**: Send money using the recipient's 11-digit phone number with balance and self-transfer checks.
+- **Bill Payment (`BillPaymentScreen`)**: Pay utility bills using a 13-digit PSID with balance validation and confirmation popups.
+- **Transaction History (`TransactionHistoryScreen`)**: View full history of `transfer_sent`, `transfer_received`, and `bill_payment` records.
+- **Transfer Receipt (`TransferReceiptScreen`)**: Animated receipt showing reference ID, recipient details, timestamp, shareable summary, and top AI emotion scores from the verification step.
+
+### 3. AI Security & Anti-Coercion Pipeline
+- **Facial Recognition (`DeepFace` + `ArcFace` + `ChromaDB`)**:
+  - During signup, face embeddings are extracted via ArcFace and stored in ChromaDB (`backend/chroma_db`) keyed by CNIC.
+  - Before executing a money transfer, `POST /api/billing/verify-transaction` verifies the live selfie against the stored embedding (`THRESHOLD = 0.60`).
+- **Emotion / Duress Detection (`DeepFace`)**:
+  - Analyzes facial expressions during transaction verification and **blocks the transaction (HTTP 403)** if coercion or distress is detected (`fear` or `angry` dominant or `> 15%`, or `sad > 70%`).
+- **Liveness Detection**:
+  - **Active Gesture Challenge** (`POST /api/auth/detect-gesture` via `backend/services/gesture_service.py` + `hand_landmarker.task`).
+  - **PPG Bio-Signature Endpoint** (`POST /api/auth/verify-liveness` & `PPGLivenessScreen.js` — implemented as an alternative module, not wired in the active `App.js` navigator).
 
 ## 🛠️ Technology Stack
 
 ### Backend
-- **FastAPI** - Modern Python web framework
-- **SQLAlchemy** - ORM for database operations
-- **PostgreSQL/SQLite** - Database
-- **JWT** - Token-based authentication
-- **Bcrypt** - Password hashing
+- **FastAPI** & **Uvicorn** — REST API framework
+- **SQLAlchemy** + **SQLite** (`backend/microfinance.db`) — Relational database with foreign-key enforcement
+- **DeepFace (ArcFace & Emotion)**, **OpenCV**, **MediaPipe** — Facial recognition, emotion analysis, and hand gesture liveness
+- **ChromaDB** — Persistent vector database for face embeddings
+- **Python-JOSE (JWT)** & **Passlib (`pbkdf2_sha256`)** — Authentication and password hashing
 
-### Frontend
-- **React Native** - Cross-platform mobile development
-- **React Navigation** - Navigation management
-- **Vision Camera** - Camera integration
-- **Axios** - HTTP client
-- **Linear Gradient** - Beautiful UI gradients
+### Mobile Frontend
+- **React Native (0.81.5)** with **Expo SDK 54**
+- **React Navigation (Stack)** — Screen navigation
+- **Expo Camera**, **Expo File System**, **Expo Linear Gradient** — Camera capture, base64 encoding, and UI styling
+- **Axios** & **AsyncStorage** — API client and token persistence
 
 ## 📋 Prerequisites
 
-- **Python 3.8+**
-- **Node.js 18+**
-- **npm or yarn**
-- **Android Studio** (for Android development)
-- **Xcode** (for iOS development, macOS only)
+- **Python 3.11** (recommended for TensorFlow / DeepFace / MediaPipe compatibility)
+- **Node.js 18+** & **npm**
+- **Expo Go** on a physical Android/iOS device (or Android Studio / Xcode emulator)
 
 ## 🔧 Setup Instructions
 
 ### Backend Setup
 
-1. **Navigate to backend directory:**
+1. **Navigate to the `backend` directory:**
    ```bash
    cd backend
    ```
 
-2. **Create virtual environment:**
-   ```bash
+2. **Create and activate a virtual environment:**
+   ```powershell
    python -m venv venv
+   .\venv\Scripts\activate
    ```
 
-3. **Activate virtual environment:**
-   - Windows:
-     ```bash
-     venv\Scripts\activate
-     ```
-   - macOS/Linux:
-     ```bash
-     source venv/bin/activate
-     ```
-
-4. **Install dependencies:**
-   ```bash
+3. **Install dependencies:**
+   ```powershell
    pip install -r requirements.txt
    ```
 
-5. **Configure environment variables:**
-   - Copy `.env.example` to `.env`
-   - Update the values as needed (default SQLite configuration works out of the box)
+4. **Configure environment variables:**
+   - Copy `.env.example` to `.env` (`DATABASE_URL`, `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `UPLOAD_DIR`).
 
-6. **Run the server:**
+5. **Run the server:**
    ```bash
-   uvicorn main:app --reload --port 8005
+   python main.py
    ```
+   Or with Uvicorn:
+   ```bash
+   uvicorn main:app --host 0.0.0.0 --port 8005 --reload
+   ```
+   - API Base URL: `http://localhost:8005`
+   - Swagger Docs: `http://localhost:8005/docs`
 
-   The API will be available at `http://localhost:8005`
-   
-   API Documentation: `http://localhost:8005/docs`
+### Mobile Frontend Setup
 
-### Frontend Setup
-
-1. **Navigate to mobile directory:**
+1. **Navigate to the `mobile` directory:**
    ```bash
    cd mobile
    ```
@@ -96,183 +100,81 @@ A secure mobile payment and money transfer application with **AI-powered securit
    ```
 
 3. **Update API URL:**
-   - Open `src/services/api.js`
-   - Update `API_BASE_URL` to your backend URL
-   - For Android emulator: `http://10.0.2.2:8005`
-   - For iOS simulator: `http://localhost:8005`
-   - For physical device: `http://10.54.14.135:8005`
+   - Open `mobile/src/services/api.js` and update `API_BASE_URL`:
+     - Physical device (same Wi-Fi): `http://<YOUR_LOCAL_IPV4>:8005`
+     - Android emulator: `http://10.0.2.2:8005`
+     - iOS simulator: `http://localhost:8005`
 
-4. **Install iOS dependencies (macOS only):**
+4. **Run the app:**
    ```bash
-   cd ios
-   pod install
-   cd ..
+   npm start
    ```
-
-5. **Run the app:**
-   - Android:
-     ```bash
-     npm run android
-     ```
-   - iOS:
-     ```bash
-     npm run ios
-     ```
+   Scan the QR code with **Expo Go**, or run `npm run android` / `npm run ios`.
 
 ## 📱 App Screens
 
-### 1. Welcome Screen
-- App branding and features
-- Login and Signup buttons
-- Premium gradient design
-
-### 2. Login Screen
-- Username and password fields
-- Form validation
-- Password visibility toggle
-- Error handling with popups
-
-### 3. Signup Screen
-- Comprehensive registration form:
-  - Full Name
-  - Father's Name
-  - Date of Birth (age 18+ validation)
-  - Email (format validation)
-  - CNIC (13 digits, uniqueness check)
-  - Username (uniqueness check)
-  - Password (strength validation)
-  - Face Image (camera capture)
-- Real-time validation
-- Professional UI with camera integration
-
-## 🔐 Security Features
-
-### Current Implementation
-- **Password Hashing** - Bcrypt for secure password storage
-- **JWT Tokens** - Secure authentication
-- **CNIC Uniqueness** - One account per CNIC
-- **Input Validation** - Comprehensive client and server-side validation
-- **Face Image Storage** - Secure file storage for future AI integration
-
-### Future Implementation
-- **Facial Recognition** - Verify user identity during transactions
-- **Emotion Detection** - Cancel transactions if user appears distressed
-- **AI Security Model** - Prevent coerced transactions
+| Screen | File | Purpose |
+| :--- | :--- | :--- |
+| Welcome | `mobile/src/screens/WelcomeScreen.js` | Entry screen with Login & Create Account |
+| Login | `mobile/src/screens/LoginScreen.js` | Username/password authentication |
+| Signup | `mobile/src/screens/SignupScreen.js` | Registration, face capture, and gesture liveness trigger |
+| Gesture Liveness | `mobile/src/screens/GestureLivenessScreen.js` | 2-step random hand gesture challenge |
+| Dashboard | `mobile/src/screens/DashboardScreen.js` | Balance card, quick actions, recent transactions |
+| Send Money | `mobile/src/screens/SendMoneyScreen.js` | Recipient phone & amount + face/emotion verification |
+| Transfer Receipt | `mobile/src/screens/TransferReceiptScreen.js` | Receipt summary, share option, and AI emotion scores |
+| Pay Bills | `mobile/src/screens/BillPaymentScreen.js` | 13-digit PSID utility bill payment |
+| History | `mobile/src/screens/TransactionHistoryScreen.js` | Full transaction list |
+| PPG Liveness *(Unused)* | `mobile/src/screens/PPGLivenessScreen.js` | Experimental finger-pulse liveness screen |
 
 ## 📊 Database Schema
 
-### User Table
+### `users` Table
 | Field | Type | Constraints |
-|-------|------|-------------|
-| id | Integer | Primary Key |
-| name | String | Not Null |
-| father_name | String | Not Null |
-| date_of_birth | Date | Not Null |
-| email | String | Unique, Not Null |
-| cnic | String(13) | Unique, Not Null |
-| username | String | Unique, Not Null |
-| password_hash | String | Not Null |
-| face_image_path | String | Nullable |
-| balance | Float | Default: 0.0 |
-| created_at | DateTime | Auto |
-| updated_at | DateTime | Auto |
+| :--- | :--- | :--- |
+| `id` | Integer | Primary Key |
+| `name` | String | Not Null |
+| `father_name` | String | Not Null |
+| `date_of_birth` | Date | Not Null |
+| `email` | String | Unique, Not Null |
+| `cnic` | String(13) | Unique, Not Null |
+| `phone_number` | String(11) | Unique, Not Null |
+| `username` | String | Unique, Not Null |
+| `password_hash` | String | Not Null |
+| `face_image_path` | String | Nullable |
+| `balance` | Float | Default: `1000.0`, Not Null |
+| `created_at` | DateTime | Auto |
+| `updated_at` | DateTime | Auto |
 
-## 🧪 Testing
-
-### Backend Testing
-1. Start the backend server
-2. Open API documentation at `http://localhost:8005/docs`
-3. Test endpoints:
-   - `POST /api/auth/signup` - Create a new user
-   - `POST /api/auth/login` - Login with credentials
-   - `GET /api/auth/me` - Get current user info (requires token)
-
-### Frontend Testing
-1. Run the mobile app
-2. Test signup flow with all validations
-3. Test login flow
-4. Verify error messages for invalid inputs
-5. Test camera integration for face capture
-
-## 🐛 Troubleshooting
-
-### Backend Issues
-- **Database locked error**: Close any other connections to the database
-- **Module not found**: Ensure virtual environment is activated and dependencies are installed
-- **Port already in use**: Change port in uvicorn command: `uvicorn main:app --port 8006`
-
-### Frontend Issues
-- **Camera permission denied**: Check app permissions in device settings
-- **Network error**: Verify API_BASE_URL is correct for your setup
-- **Build errors**: Clear cache with `npm start -- --reset-cache`
-- **Android emulator can't reach localhost**: Use `10.0.2.2` instead of `localhost`
+### `transactions` Table
+| Field | Type | Constraints |
+| :--- | :--- | :--- |
+| `id` | Integer | Primary Key |
+| `user_id` | Integer | Foreign Key → `users.id`, Not Null |
+| `type` | String | Not Null (`transfer_sent`, `transfer_received`, `bill_payment`) |
+| `amount` | Float | Not Null |
+| `psid` | String(13) | Nullable (set for bill payments) |
+| `description` | String | Nullable |
+| `created_at` | DateTime | Auto |
 
 ## 📝 API Endpoints
 
-### Authentication
+- `GET /` — API metadata
+- `GET /api/health` — Health check
+- `POST /api/auth/signup` — Register user, save face image, generate ArcFace embedding in ChromaDB
+- `POST /api/auth/login` — Authenticate and return JWT bearer token
+- `GET /api/auth/me` — Get current authenticated user profile & balance
+- `POST /api/auth/detect-gesture` — Detect hand gesture in frame (`thumbs_up`, `peace`, `open_palm`, `one_finger`, `ok`)
+- `POST /api/auth/verify-liveness` — Analyze frame sequence for PPG liveness
+- `POST /api/billing/verify-transaction` — Verify face identity (ArcFace) and emotion safety (DeepFace)
+- `POST /api/billing/send-money` — Transfer funds by `recipient_phone`
+- `POST /api/billing/pay-bill` — Pay utility bill by 13-digit `psid`
+- `GET /api/billing/transactions` — List authenticated user's transactions
 
-#### Signup
-```http
-POST /api/auth/signup
-Content-Type: application/json
+## 🧪 Demo Account
 
-{
-  "name": "John Doe",
-  "father_name": "Richard Doe",
-  "date_of_birth": "1990-01-01",
-  "email": "john@example.com",
-  "cnic": "1234567890123",
-  "username": "johndoe",
-  "password": "SecurePass123",
-  "face_image": "base64_encoded_image_string"
-}
-```
-
-#### Login
-```http
-POST /api/auth/login
-Content-Type: application/json
-
-{
-  "username": "johndoe",
-  "password": "SecurePass123"
-}
-```
-
-#### Get Current User
-```http
-GET /api/auth/me
-Authorization: Bearer <token>
-```
-
-## 🎨 Design Philosophy
-
-- **Premium Aesthetics** - Vibrant gradients and modern design
-- **User-Friendly** - Intuitive navigation and clear feedback
-- **Professional** - Polished UI with smooth animations
-- **Secure** - Multiple layers of validation and security
-
-## 🚦 Next Steps
-
-1. ✅ Complete authentication system
-2. 🔄 Build main dashboard
-3. 🔄 Implement money transfer functionality
-4. 🔄 Develop AI facial recognition model
-5. 🔄 Integrate emotion detection
-6. 🔄 Add transaction history
-7. 🔄 Implement notifications
+- **Username**: `ahsan`
+- **Password**: `Password123`
 
 ## 📄 License
 
 This project is for educational purposes.
-
-## 👥 Contributors
-
-- Developer: Shahbaz Awan
-
----
-
-**Built with ❤️ using React Native and FastAPI**
-
-user ahsan
-password : Password123

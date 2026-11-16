@@ -1,0 +1,32 @@
+# Virtual environments
+venv/
+venv_old/
+backend/venv_old/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Databases & Vector stores
+*.db
+*.sqlite
+*.sqlite3
+chroma_db/
+backend/chroma_db/
+
+# Environment & Secrets
+.env
+backend/.env
+
+# Uploads & generated artifacts
+uploads/
+backend/uploads/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

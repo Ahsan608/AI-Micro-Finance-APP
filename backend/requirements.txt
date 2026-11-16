@@ -13,3 +13,7 @@ deepface
 tf-keras
 chromadb
 opencv-python
+mediapipe
+requests
+torch
+facenet-pytorch

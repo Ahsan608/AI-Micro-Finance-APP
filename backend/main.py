@@ -1,3 +1,12 @@
+import sys
+import io
+
+# Force UTF-8 encoding for stdout and stderr to fix 'charmap' codec errors on Windows
+if sys.stdout.encoding.lower() != 'utf-8':
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+if sys.stderr.encoding.lower() != 'utf-8':
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
+
 from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -7,10 +16,11 @@ import os
 from pathlib import Path
 import uuid
 from services import ai_service
+from services.gesture_service import get_gesture_detector
 
 from database import engine, get_db, Base
 from models import User, Transaction
-from schemas import UserSignup, UserLogin, UserResponse, Token, BillPayment, TransactionResponse, SendMoney, TransactionVerification
+from schemas import UserSignup, UserLogin, UserResponse, Token, BillPayment, TransactionResponse, SendMoney, TransactionVerification, LivenessRequest, LivenessResponse
 from auth import (
     get_password_hash,
     authenticate_user,
@@ -182,6 +192,30 @@ def health_check():
     """Health check endpoint"""
     return {"status": "healthy"}
 
+@app.post("/api/auth/verify-liveness", response_model=LivenessResponse)
+def verify_liveness(data: LivenessRequest):
+    """
+    Verify liveness using a sequence of frames
+    """
+    result = ai_service.analyze_liveness(data.frames)
+    return result
+
+@app.post("/api/auth/detect-gesture")
+def detect_gesture_endpoint(data: LivenessRequest):
+    """
+    Detect hand gesture in a single frame
+    """
+    if not data.frames:
+        raise HTTPException(status_code=400, detail="No frames provided")
+    
+    # Process only the first frame (single frame detection)
+    try:
+        detector = get_gesture_detector()
+        result = detector.detect_gesture_in_frame(data.frames[0])
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.post("/api/billing/pay-bill", response_model=TransactionResponse)
 def pay_bill(payment: BillPayment, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -308,4 +342,4 @@ def verify_transaction_endpoint(data: TransactionVerification, db: Session = Dep
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8001)
+    uvicorn.run(app, host="0.0.0.0", port=8005)
